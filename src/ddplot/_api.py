@@ -348,11 +348,12 @@ class Chart:
         return self._replace(theme=theme_void())
 
     # -- rendering ------------------------------------------------------
-    def render(self, backend: str = "svg", dpi: float = 96.0):
-        return render(self._plot, backend=backend, dpi=dpi)
+    def render(self, backend: str = "svg", dpi: float = 96.0, *, text: str = "outline"):
+        return render(self._plot, backend=backend, dpi=dpi, text=text)
 
-    def to_svg(self) -> str:
-        return render(self._plot, backend="svg")
+    def to_svg(self, *, text: str = "outline") -> str:
+        """Return SVG with glyph outlines or searchable labels via ``text="selectable"``."""
+        return render(self._plot, backend="svg", text=text)
 
     def to_html(self) -> str:
         return render(self._plot, backend="html")
@@ -437,12 +438,18 @@ def ggplot(data: Any = None, mapping: Aes | None = None) -> Plot:
 # ---------------------------------------------------------------------------
 
 
-def render(plot: Any, backend: str = "svg", dpi: float = 96.0, alt: str | None = None):
+def render(
+    plot: Any, backend: str = "svg", dpi: float = 96.0, alt: str | None = None,
+    *, text: str = "outline",
+):
     """Build and render ``plot`` with the requested backend.
 
     ``alt`` overrides the chart's accessible description (used as the SVG
     ``aria-label``/``<title>`` and the HTML page title).
+    For SVG, ``text="selectable"`` emits native text instead of glyph outlines.
     """
+    if backend != "svg" and text != "outline":
+        raise ValueError("Selectable text is only available for SVG output")
     if isinstance(plot, Chart):
         plot = plot.plot
     if alt is not None:
@@ -450,7 +457,7 @@ def render(plot: Any, backend: str = "svg", dpi: float = 96.0, alt: str | None =
     built = build(plot)
     scene = emit_scene(built)
     if backend in ("svg",):
-        return SvgBackend().render(scene)
+        return SvgBackend(text=text).render(scene)
     if backend in ("raster", "png"):
         return RasterBackend(dpi).render(scene)
     if backend in ("html",):
@@ -464,14 +471,19 @@ def save(plot: Any, path: str, dpi: float = 144.0, **kwargs: Any) -> str:
     """Render ``plot`` to ``path`` (``.svg`` or ``.png``).
 
     ``alt`` (keyword) overrides the chart's accessible description.
+    Use ``text="selectable"`` for searchable SVG labels.
     """
     if isinstance(plot, Chart):
         plot = plot.plot
     alt = kwargs.pop("alt", None)
+    text = kwargs.pop("text", "outline")
     ext = os.path.splitext(path)[1].lower()
+    if ext != ".svg" and text != "outline":
+        raise ValueError("Selectable text is only available for SVG output")
     if ext == ".svg":
+        svg = render(plot, backend="svg", alt=alt, text=text)
         with open(path, "w", encoding="utf-8") as handle:
-            handle.write(render(plot, backend="svg", alt=alt))
+            handle.write(svg)
     elif ext in (".png", ".PNG"):
         write_png(path, render(plot, backend="raster", dpi=dpi, alt=alt))
     elif ext in (".html", ".HTML", ".htm"):

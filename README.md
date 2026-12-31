@@ -63,7 +63,7 @@ dp.chart(tips, x="total_bill", y="tip", color="day") \
   the bundled DejaVu font. There is no plotting dependency at all.
 - **Vectorised end to end.** A million points are a handful of array
   operations, not a million Python calls.
-- **Deterministic output.** Text is converted to glyph outlines, so an SVG or
+- **Deterministic output.** By default text is converted to glyph outlines, so an SVG or
   PNG looks identical on every machine — no "missing font" surprises.
 - **Two APIs, one engine.** Friendly `chart(...)` verbs and the classic
   grammar (`ggplot() + geom_*()`) build the same immutable `Plot`.
@@ -302,7 +302,7 @@ are shared; only the final drawing step changes.
 
 | Backend | Output | Text | Transparency | Notes |
 |---|---|---|---|---|
-| **SVG** | `str` / `.svg` | glyph outlines | ✅ | resolution-independent, clip paths |
+| **SVG** | `str` / `.svg` | glyph outlines or selectable text | ✅ | resolution-independent, clip paths |
 | **PNG** | `bytes` / `.png` | glyph outlines | ✅ | own coverage rasteriser + zlib encoder |
 | **PDF** | `bytes` / `.pdf` | glyph outlines | ✅ | true vector paths, Bézier circles, images as XObjects |
 | **HTML** | `str` / `.html` | glyph outlines | ✅ | SVG embedded with pan / wheel-zoom controls |
@@ -318,9 +318,17 @@ PDF output is **real vector graphics** — no rasterised page images. Lines,
 rectangles, circles and text outlines are written as PDF path operators, alpha
 uses `/ExtGState`, and clipped elements are wrapped in `q … re W n … Q`.
 
-Because text is outlined for deterministic rendering, it is not selectable in
-SVG/PDF output. This is a deliberate trade-off; the shapes match the bundled
-font exactly on every platform.
+SVG uses the bundled font's outlines by default. To let readers select, copy
+and search titles, axis labels, tick labels and legends, export native SVG text.
+
+```python
+svg = c.to_svg(text="selectable")
+c.save("selectable.svg", text="selectable")
+```
+
+The grammar API accepts the same option via `dp.render(plot, text="selectable")`.
+Selectable SVG uses the viewer's fonts, preferring DejaVu Sans, so letter shapes
+and widths can vary across machines. PDF continues to use glyph outlines.
 
 ---
 
@@ -482,7 +490,7 @@ backend including image placement, and a 100k-point performance smoke test.
 
 ## Limitations & roadmap
 
-- Text is outlined, not selectable (SVG/PDF).
+- PDF text is outlined. SVG text is selectable with `text="selectable"`.
 - No animation or 3-D plots yet.
 - HTML backend is pan/zoom only; no hover tooltips yet.
 - GPU backend is designed for but not implemented.

@@ -1,7 +1,7 @@
-"""SVG backend — vector output with text converted to glyph paths.
+"""SVG backend with outlined or selectable text.
 
-Text is emitted as paths (not ``<text>``) so a DDPlot SVG looks identical on
-every machine regardless of installed fonts.
+The default uses glyph paths for consistent rendering across machines.
+Selectable text uses the viewer's fonts.
 """
 
 from __future__ import annotations
@@ -51,6 +51,11 @@ def _path_d(contours: list[np.ndarray]) -> str:
 class SvgBackend:
     name = "svg"
 
+    def __init__(self, *, text: str = "outline"):
+        if text not in ("outline", "selectable"):
+            raise ValueError("SVG text must be 'outline' or 'selectable'")
+        self.text = text
+
     def render(self, scene) -> str:
         w = scene.width * PT
         h = scene.height * PT
@@ -63,8 +68,10 @@ class SvgBackend:
                     clip_ids[key] = f"c{len(clip_ids)}"
 
         alt = scene.alt or "DDPlot chart"
+        # An image role would hide the individual labels from assistive technology.
+        role = "graphics-document document" if self.text == "selectable" else "img"
         out: list[str] = [
-            f'<svg xmlns="http://www.w3.org/2000/svg" role="img" '
+            f'<svg xmlns="http://www.w3.org/2000/svg" role="{role}" '
             f'aria-label="{_esc_attr(alt)}" width="{_f(w)}" height="{_f(h)}" '
             f'viewBox="0 0 {_f(w)} {_f(h)}">',
             f"<title>{_xml_escape(alt)}</title>",
@@ -255,6 +262,24 @@ class SvgBackend:
                 str(text), float(el.x[i]), float(el.y[i]), el.size,
                 bold=el.bold, hjust=el.hjust, vjust=el.vjust,
             )
+            if self.text == "selectable":
+                # Use the same baseline as outlined text. Let the viewer align its
+                # own glyphs at standard anchors, even when a fallback font is used.
+                _, left, baseline = glyphs[0]
+                cx, cy = float(el.x[i]) * PT, float(el.y[i]) * PT
+                anchor = {0.0: "start", 0.5: "middle", 1.0: "end"}.get(el.hjust)
+                x = cx if anchor else left * PT
+                rotation = (
+                    f' transform="rotate({_f(el.angle)},{_f(cx)},{_f(cy)})"' if el.angle else ""
+                )
+                parts.append(
+                    f'<text x="{_f(x)}" y="{_f(baseline * PT)}" text-anchor="{anchor or "start"}" '
+                    f'font-family="DejaVu Sans, Arial, sans-serif" font-size="{_f(el.size)}" '
+                    f'font-weight="{"bold" if el.bold else "normal"}" fill="{colour}" '
+                    f'opacity="{_f(el.alpha)}" xml:space="preserve"{rotation}>'
+                    f'{_xml_escape(str(text))}</text>'
+                )
+                continue
             contours = []
             for ch, pen_x, baseline in glyphs:
                 for contour in glyph_contours(ch, el.size, bold=el.bold, dpi=PT):

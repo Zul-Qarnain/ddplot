@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Optional `text="selectable"` for SVG rendering and export so readers can
+  search and copy chart labels. The default still uses glyph outlines.
+
 ## [0.1.0] - 2026-12-29
 
 First public release.
