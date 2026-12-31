@@ -513,6 +513,8 @@ Thank you to everyone who has contributed to ddplot:
   axes, box plots and print export
 - [@ciweilanqiu](https://github.com/ciweilanqiu) — accessible
   name/description for SVG and HTML output
+- [@Elw1ngL0ve](https://github.com/Elw1ngL0ve) — opt-in selectable
+  text in SVG exports
 
 ---
 
